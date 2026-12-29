@@ -1237,6 +1237,8 @@ class TiltingBeamSystem {
     this.angularVel = 0;
     this.payloadPos = 0; // -1..1 normalized along beam
     this.payloadVel = 0;
+    this.gravity = 1.65;
+    this.status = "BALANCED"; // BALANCED | UNSTABLE | FAILED
   }
 
   applyTorque(direction) {
@@ -1249,14 +1251,21 @@ class TiltingBeamSystem {
     this.angularVel *= Math.pow(0.25, dt);
     this.angle = Math.max(-0.42, Math.min(0.42, this.angle + this.angularVel * dt));
 
-    // Gravity slides payload along tilted beam
-    this.payloadVel += Math.sin(this.angle) * 1.4 * dt;
-    this.payloadVel *= Math.pow(0.5, dt);
+    // Gravity & velocity along tilted beam
+    this.payloadVel += Math.sin(this.angle) * this.gravity * dt;
+    this.payloadVel *= Math.pow(0.45, dt);
     this.payloadPos += this.payloadVel * dt;
 
-    if (Math.abs(this.payloadPos) > 1) {
+    // Balance & boundary detection
+    const absPos = Math.abs(this.payloadPos);
+    if (absPos > 1) {
+      this.status = "FAILED";
       this.reset();
-      return true; // Payload dropped
+      return true; // Payload failed / dropped
+    } else if (absPos > 0.65) {
+      this.status = "UNSTABLE";
+    } else {
+      this.status = "BALANCED";
     }
     return false;
   }
@@ -1264,7 +1273,7 @@ class TiltingBeamSystem {
   render(ctx, cx, cy, width, accentColor) {
     const beamLen = Math.min(width * 0.42, 320);
     const px = this.payloadPos * (beamLen * 0.46);
-    const danger = Math.abs(this.payloadPos) > 0.72;
+    const danger = this.status === "UNSTABLE" || this.status === "FAILED";
 
     ctx.save();
     ctx.translate(cx, cy);
