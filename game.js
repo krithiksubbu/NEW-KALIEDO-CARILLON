@@ -261,12 +261,37 @@ class KaliedoCarillonGame {
     this.environment.render(ctx, this.width, this.height, stage.accent, this.gatesUnlocked);
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
+      this.renderSymmetryAxes(ctx, stage.accent);
       this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
       if (this.currentStageIndex === 0) {
         this.renderLevel1Tutorial(ctx, stage);
       }
     }
+  }
+
+  renderSymmetryAxes(ctx, accentColor) {
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    const radius = Math.min(this.width, this.height) * 0.34;
+    const axes = 3; // 6-fold symmetry (3 axes through center)
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = accentColor;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 8]);
+
+    for (let i = 0; i < axes; i++) {
+      const a = (i / axes) * Math.PI - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * -radius, Math.sin(a) * -radius);
+      ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   renderLevel1Tutorial(ctx, stage) {
@@ -784,6 +809,20 @@ class PlayerController {
       ctx.rotate(s.displayAngle);
       ctx.scale(s.scale, s.scale);
 
+      // Interactive symmetry shade (mirrored ghost reflection)
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.fillStyle = s.color;
+      ctx.globalAlpha = 0.18;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.radius * 1.18);
+      ctx.lineTo(s.radius * 0.65, 0);
+      ctx.lineTo(0, s.radius * 1.18);
+      ctx.lineTo(-s.radius * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = s.color;
       ctx.globalAlpha = isSelected ? 0.92 : 0.72;
       ctx.beginPath();
@@ -798,6 +837,15 @@ class PlayerController {
       ctx.globalAlpha = 0.8;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // Alignment indicator (top notch aligns when angle is a multiple of PI)
+      const norm = Math.abs(Math.sin(s.angle));
+      const isAligned = norm < 0.08;
+      ctx.fillStyle = isAligned ? "#7bff7b" : "#ffffff";
+      ctx.globalAlpha = isAligned ? 1 : 0.55;
+      ctx.beginPath();
+      ctx.arc(0, -s.radius - 5, isAligned ? 4 : 2.5, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.restore();
     });
