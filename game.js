@@ -63,7 +63,15 @@ class KaliedoCarillonGame {
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.chordStep = 0;
+    this.axisAngle = index >= 3 ? 0.32 : 0;
+    this.checkAxisAlignment();
+    this.axisAngle = 0;
+    this.axesAligned = true;
     this.chordStep = 0;
+    this.axisAngle = index >= 3 ? 0.32 : 0;
+    this.checkAxisAlignment();
+    this.axisAngle = 0;
+    this.axesAligned = true;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -113,6 +121,10 @@ class KaliedoCarillonGame {
         (e.code === "Escape" || e.code === "KeyP")
       ) {
         this.togglePause();
+      } else if (this.state === GameState.PLAYING && (e.code === "KeyZ" || e.code === "KeyX")) {
+        const dir = e.code === "KeyX" ? 1 : -1;
+        this.axisAngle += dir * 0.08;
+        this.checkAxisAlignment();
       }
     });
   }
@@ -164,7 +176,15 @@ class KaliedoCarillonGame {
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.chordStep = 0;
+    this.axisAngle = index >= 3 ? 0.32 : 0;
+    this.checkAxisAlignment();
+    this.axisAngle = 0;
+    this.axesAligned = true;
     this.chordStep = 0;
+    this.axisAngle = index >= 3 ? 0.32 : 0;
+    this.checkAxisAlignment();
+    this.axisAngle = 0;
+    this.axesAligned = true;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -172,6 +192,19 @@ class KaliedoCarillonGame {
     this.playerController.resetShards(this.width, this.height, shardCount);
     this.playerController.setTargetChord(stage.targetChord);
     this.updateHUD();
+  }
+
+  checkAxisAlignment() {
+    const norm = Math.abs(Math.sin(this.axisAngle * 3));
+    const wasAligned = this.axesAligned;
+    this.axesAligned = norm < 0.12;
+    if (!wasAligned && this.axesAligned && this.state === GameState.PLAYING) {
+      this.score += 100;
+      this.feedbackMessage = "SYMMETRY AXES ALIGNED! +100";
+      this.feedbackColor = "#7bff7b";
+      this.feedbackTimer = 1.2;
+      this.audio.playBellNote(5);
+    }
   }
 
   onShardStrike(shardIdx) {
@@ -196,6 +229,10 @@ class KaliedoCarillonGame {
       } else {
         this.audio.playDissonance();
         this.chordStep = 0;
+    this.axisAngle = index >= 3 ? 0.32 : 0;
+    this.checkAxisAlignment();
+    this.axisAngle = 0;
+    this.axesAligned = true;
         this.playerController.setTargetChord(stage.targetChord);
         this.score = Math.max(0, this.score - 20);
         this.feedbackMessage = "SEQUENCE BROKEN! Strike in Order";
@@ -381,21 +418,32 @@ class KaliedoCarillonGame {
     const cx = this.width / 2;
     const cy = this.height / 2;
     const radius = Math.min(this.width, this.height) * 0.34;
-    const axes = 3; // 6-fold symmetry (3 axes through center)
+    const axes = 3; // 6-fold symmetry (3 adjustable axes through center)
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.strokeStyle = accentColor;
-    ctx.globalAlpha = 0.22;
-    ctx.lineWidth = 1.2;
+    ctx.rotate(this.axisAngle);
+    ctx.strokeStyle = this.axesAligned ? "#7bff7b" : "#ff4ecd";
+    ctx.globalAlpha = this.axesAligned ? 0.32 : 0.5;
+    ctx.lineWidth = this.axesAligned ? 1.5 : 2;
     ctx.setLineDash([6, 8]);
 
     for (let i = 0; i < axes; i++) {
       const a = (i / axes) * Math.PI - Math.PI / 2;
+      const x1 = Math.cos(a) * -radius;
+      const y1 = Math.sin(a) * -radius;
+      const x2 = Math.cos(a) * radius;
+      const y2 = Math.sin(a) * radius;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * -radius, Math.sin(a) * -radius);
-      ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
+
+      // Axis adjustment handle nodes
+      ctx.fillStyle = this.axesAligned ? "#7bff7b" : accentColor;
+      ctx.beginPath();
+      ctx.arc(x2, y2, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.setLineDash([]);
     ctx.restore();
