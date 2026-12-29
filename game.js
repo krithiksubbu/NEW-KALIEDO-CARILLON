@@ -68,12 +68,14 @@ class KaliedoCarillonGame {
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
+    this.tiltingBeam = new TiltingBeamSystem();
     this.chordStep = 0;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
+    this.tiltingBeam = new TiltingBeamSystem();
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -127,6 +129,8 @@ class KaliedoCarillonGame {
         const dir = e.code === "KeyX" ? 1 : -1;
         this.axisAngle += dir * 0.08;
         this.checkAxisAlignment();
+      } else if (this.state === GameState.PLAYING && (e.code === "KeyJ" || e.code === "KeyL")) {
+        this.tiltingBeam.applyTorque(e.code === "KeyL" ? 1 : -1);
       }
     });
   }
@@ -183,18 +187,21 @@ class KaliedoCarillonGame {
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
+    this.tiltingBeam = new TiltingBeamSystem();
     this.chordStep = 0;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
+    this.tiltingBeam = new TiltingBeamSystem();
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
     const shardCount = index === 0 ? 6 : 8;
     this.playerController.resetShards(this.width, this.height, shardCount);
     this.playerController.setTargetChord(stage.targetChord);
+    this.tiltingBeam.reset();
     this.updateHUD();
   }
 
@@ -261,6 +268,7 @@ class KaliedoCarillonGame {
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
+    this.tiltingBeam = new TiltingBeamSystem();
         this.playerController.setTargetChord(stage.targetChord);
         this.score = Math.max(0, this.score - 20);
         this.feedbackMessage = "SEQUENCE BROKEN! Strike in Order";
@@ -358,6 +366,17 @@ class KaliedoCarillonGame {
       this.score += gainedScore;
     }
 
+    if (this.currentStageIndex >= 1 && !this.gatesUnlocked) {
+      const payloadDropped = this.tiltingBeam.update(dt);
+      if (payloadDropped) {
+        this.audio.playDissonance();
+        this.score = Math.max(0, this.score - 30);
+        this.feedbackMessage = "CRYSTAL PAYLOAD DROPPED! Balance with J / L";
+        this.feedbackColor = "#ff4ecd";
+        this.feedbackTimer = 1.4;
+      }
+    }
+
     if (this.stageTimeRemaining <= 0) {
       this.stageTimeRemaining = 0;
       this.setState(GameState.GAME_OVER);
@@ -403,6 +422,9 @@ class KaliedoCarillonGame {
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
       this.renderSymmetryAxes(ctx, stage.accent);
+      if (this.currentStageIndex >= 1) {
+        this.tiltingBeam.render(ctx, this.width / 2, this.height / 2, this.width, stage.accent);
+      }
       this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
       this.renderChordProgress(ctx, stage);
@@ -1199,5 +1221,91 @@ class CarillonAudio {
       osc.start(now);
       osc.stop(now + 0.38);
     });
+  }
+}
+
+/**
+ * Phase 13: Tilting Beam & Fragile Crystal Payload System
+ */
+class TiltingBeamSystem {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.angle = 0.04;
+    this.angularVel = 0;
+    this.payloadPos = 0; // -1..1 normalized along beam
+    this.payloadVel = 0;
+  }
+
+  applyTorque(direction) {
+    this.angularVel += direction * 0.45;
+  }
+
+  update(dt) {
+    // Gentle ambient disturbance
+    this.angularVel += (Math.random() - 0.5) * 0.15 * dt;
+    this.angularVel *= Math.pow(0.25, dt);
+    this.angle = Math.max(-0.42, Math.min(0.42, this.angle + this.angularVel * dt));
+
+    // Gravity slides payload along tilted beam
+    this.payloadVel += Math.sin(this.angle) * 1.4 * dt;
+    this.payloadVel *= Math.pow(0.5, dt);
+    this.payloadPos += this.payloadVel * dt;
+
+    if (Math.abs(this.payloadPos) > 1) {
+      this.reset();
+      return true; // Payload dropped
+    }
+    return false;
+  }
+
+  render(ctx, cx, cy, width, accentColor) {
+    const beamLen = Math.min(width * 0.42, 320);
+    const px = this.payloadPos * (beamLen * 0.46);
+    const danger = Math.abs(this.payloadPos) > 0.72;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.angle);
+
+    // Horizontal tilting beam
+    ctx.strokeStyle = danger ? "#ff4ecd" : accentColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-beamLen / 2, 0);
+    ctx.lineTo(beamLen / 2, 0);
+    ctx.stroke();
+
+    // Fragile crystal payload
+    ctx.fillStyle = danger ? "#ff4ecd" : "#ffffff";
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, -15);
+    ctx.lineTo(px + 10, 0);
+    ctx.lineTo(px, 15);
+    ctx.lineTo(px - 10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Tilt indicator arc below center
+    ctx.save();
+    ctx.strokeStyle = danger ? "#ff4ecd" : "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42, Math.PI * 0.5 - 0.45, Math.PI * 0.5 + 0.45);
+    ctx.stroke();
+    const indX = cx + Math.sin(this.angle) * 42;
+    const indY = cy + Math.cos(this.angle) * 42;
+    ctx.fillStyle = danger ? "#ff4ecd" : "#7bff7b";
+    ctx.beginPath();
+    ctx.arc(indX, indY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
