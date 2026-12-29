@@ -239,6 +239,12 @@ class KaliedoCarillonGame {
         this.feedbackTimer = 0.9;
         this.chordStep++;
         if (this.chordStep >= stage.targetChord.length && !this.gatesUnlocked) {
+          if (this.currentStageIndex === 4 && !this.axesAligned) {
+            this.feedbackMessage = "ALIGN SYMMETRY AXES (Z/X) TO UNLOCK!";
+            this.feedbackColor = "#f5c451";
+            this.feedbackTimer = 1.4;
+            return;
+          }
           this.gatesUnlocked = true;
           this.stageClearDelay = 1.4;
           this.score += 350 + Math.floor(this.stageTimeRemaining * 12);
