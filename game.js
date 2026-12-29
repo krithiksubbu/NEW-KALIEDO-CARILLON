@@ -53,6 +53,7 @@ class KaliedoCarillonGame {
     this.lastTimestamp = 0;
     this.rafId = null;
     this.environment = new Environment();
+    this.playerController = new PlayerController(this.canvas, () => this.state === GameState.PLAYING);
 
     // Viewport dimensions (CSS pixels)
     this.width = 0;
@@ -138,6 +139,7 @@ class KaliedoCarillonGame {
     this.score = 0;
     this.totalElapsedTime = 0;
     this.loadStage(0);
+    this.playerController.resetShards(this.width, this.height);
     this.setState(GameState.PLAYING);
   }
 
@@ -188,6 +190,11 @@ class KaliedoCarillonGame {
     this.totalElapsedTime += dt;
     this.stageTimeRemaining -= dt;
 
+    const gainedScore = this.playerController.update(dt, this.width, this.height);
+    if (gainedScore > 0) {
+      this.score += gainedScore;
+    }
+
     if (this.stageTimeRemaining <= 0) {
       this.stageTimeRemaining = 0;
       this.setState(GameState.GAME_OVER);
@@ -224,6 +231,7 @@ class KaliedoCarillonGame {
     this.environment.render(ctx, this.width, this.height, stage.accent);
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
+      this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
     }
   }
@@ -504,3 +512,208 @@ class Environment {
 window.addEventListener("DOMContentLoaded", () => {
   window.game = new KaliedoCarillonGame();
 });
+
+/**
+ * Phase 3: Player Control — Interactive Crystal Shards
+ * Supports keyboard & mouse selection, rotation, and interaction with
+ * highlighting and smooth pulse/ripple animations.
+ */
+class PlayerController {
+  constructor(canvas, isPlayingFn) {
+    this.canvas = canvas;
+    this.isPlaying = isPlayingFn;
+    this.shards = [];
+    this.selectedIndex = 0;
+    this.hoveredIndex = -1;
+    this.ripples = [];
+    this.pendingScore = 0;
+
+    this.bindEvents();
+  }
+
+  resetShards(width, height) {
+    const count = 6;
+    const jewelColors = ["#4deeea", "#f5c451", "#ff4ecd", "#7bff7b", "#7b61ff", "#ff8c42"];
+    this.shards = Array.from({ length: count }, (_, i) => ({
+      id: i,
+      color: jewelColors[i % jewelColors.length],
+      angle: ((i * 45) * Math.PI) / 180,
+      displayAngle: ((i * 45) * Math.PI) / 180,
+      scale: 1,
+      pulse: 0,
+      x: 0,
+      y: 0,
+      radius: 26,
+    }));
+    this.selectedIndex = 0;
+    this.hoveredIndex = -1;
+    this.ripples = [];
+    this.pendingScore = 0;
+    this.layoutShards(width, height);
+  }
+
+  layoutShards(width, height) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const orbit = Math.min(width, height) * 0.25;
+    this.shards.forEach((shard, i) => {
+      const a = (i / this.shards.length) * Math.PI * 2 - Math.PI / 2;
+      shard.x = cx + Math.cos(a) * orbit;
+      shard.y = cy + Math.sin(a) * orbit;
+    });
+  }
+
+  bindEvents() {
+    this.canvas.addEventListener("mousemove", (e) => {
+      if (!this.isPlaying()) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      this.hoveredIndex = this.findShardAt(mx, my);
+      this.canvas.style.cursor = this.hoveredIndex !== -1 ? "pointer" : "default";
+    });
+
+    this.canvas.addEventListener("mousedown", (e) => {
+      if (!this.isPlaying()) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const hit = this.findShardAt(mx, my);
+      if (hit !== -1) {
+        if (this.selectedIndex === hit) {
+          this.rotateShard(hit, 1);
+          this.interactShard(hit);
+        } else {
+          this.selectedIndex = hit;
+          this.shards[hit].pulse = 1;
+        }
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!this.isPlaying() || this.shards.length === 0) return;
+
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        this.selectedIndex = (this.selectedIndex + 1) % this.shards.length;
+        this.shards[this.selectedIndex].pulse = 0.8;
+      } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        this.selectedIndex = (this.selectedIndex - 1 + this.shards.length) % this.shards.length;
+        this.shards[this.selectedIndex].pulse = 0.8;
+      } else if (e.code === "KeyE" || e.code === "ArrowUp" || e.code === "KeyR") {
+        this.rotateShard(this.selectedIndex, 1);
+      } else if (e.code === "KeyQ" || e.code === "ArrowDown") {
+        this.rotateShard(this.selectedIndex, -1);
+      } else if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        this.interactShard(this.selectedIndex);
+      }
+    });
+  }
+
+  findShardAt(mx, my) {
+    for (let i = 0; i < this.shards.length; i++) {
+      const s = this.shards[i];
+      if (Math.hypot(mx - s.x, my - s.y) <= s.radius + 10) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  rotateShard(index, direction) {
+    const shard = this.shards[index];
+    if (!shard) return;
+    shard.angle += direction * (Math.PI / 4);
+    shard.pulse = 1;
+  }
+
+  interactShard(index) {
+    const shard = this.shards[index];
+    if (!shard) return;
+    shard.pulse = 1.4;
+    this.ripples.push({
+      x: shard.x,
+      y: shard.y,
+      color: shard.color,
+      progress: 0,
+    });
+    this.pendingScore += 25;
+  }
+
+  update(dt, width, height) {
+    this.layoutShards(width, height);
+
+    for (const s of this.shards) {
+      // Smooth angular interpolation
+      s.displayAngle += (s.angle - s.displayAngle) * Math.min(1, dt * 14);
+      // Decay interaction pulse
+      s.pulse = Math.max(0, s.pulse - dt * 3.5);
+      s.scale = 1 + s.pulse * 0.18;
+    }
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      this.ripples[i].progress += dt * 2.2;
+      if (this.ripples[i].progress >= 1) {
+        this.ripples.splice(i, 1);
+      }
+    }
+
+    const scoreOut = this.pendingScore;
+    this.pendingScore = 0;
+    return scoreOut;
+  }
+
+  render(ctx, accentColor) {
+    // Interaction ripples
+    for (const r of this.ripples) {
+      ctx.save();
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = 1 - r.progress;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 24 + r.progress * 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Shards
+    this.shards.forEach((s, i) => {
+      const isSelected = i === this.selectedIndex;
+      const isHovered = i === this.hoveredIndex;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      // Highlight ring for selected or hovered shard
+      if (isSelected || isHovered) {
+        ctx.strokeStyle = isSelected ? "#ffffff" : accentColor;
+        ctx.globalAlpha = isSelected ? 0.9 : 0.55;
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius + 8 + s.pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Crystal shard body
+      ctx.rotate(s.displayAngle);
+      ctx.scale(s.scale, s.scale);
+
+      ctx.fillStyle = s.color;
+      ctx.globalAlpha = isSelected ? 0.92 : 0.72;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.radius);
+      ctx.lineTo(s.radius * 0.6, 0);
+      ctx.lineTo(0, s.radius);
+      ctx.lineTo(-s.radius * 0.6, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+    });
+  }
+}
