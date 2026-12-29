@@ -60,6 +60,7 @@ class KaliedoCarillonGame {
       (shardIdx) => this.onShardStrike(shardIdx)
     );
     this.gatesUnlocked = false;
+    this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
@@ -158,6 +159,7 @@ class KaliedoCarillonGame {
     const stage = STAGES[index];
     this.stageTimeRemaining = stage.timeLimit;
     this.gatesUnlocked = false;
+    this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
@@ -236,12 +238,14 @@ class KaliedoCarillonGame {
     }
 
     if (this.gatesUnlocked) {
+      this.gateOpenProgress = Math.min(1, this.gateOpenProgress + dt * 1.8);
       this.stageClearDelay -= dt;
       if (this.stageClearDelay <= 0) {
         this.advanceStage();
         return;
       }
     } else {
+      this.gateOpenProgress = Math.max(0, this.gateOpenProgress - dt * 2.5);
       this.stageTimeRemaining -= dt;
     }
 
@@ -283,7 +287,7 @@ class KaliedoCarillonGame {
 
     // Kaleidoscopic carillon environment
     const stage = STAGES[this.currentStageIndex];
-    this.environment.render(ctx, this.width, this.height, stage.accent, this.gatesUnlocked);
+    this.environment.render(ctx, this.width, this.height, stage.accent, this.gatesUnlocked, this.gateOpenProgress);
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
       this.renderSymmetryAxes(ctx, stage.accent);
@@ -392,7 +396,7 @@ class Environment {
     }
   }
 
-  render(ctx, width, height, accentColor, gatesUnlocked = false) {
+  render(ctx, width, height, accentColor, gatesUnlocked = false, gateOpenProgress = 0) {
     const cx = width / 2;
     const cy = height / 2;
 
@@ -400,7 +404,7 @@ class Environment {
     this.renderLightShafts(ctx, cx, cy, width, height, accentColor);
     this.renderRoseWindow(ctx, cx, cy, Math.min(width, height) * 0.32, accentColor);
     this.renderCrystalBeam(ctx, cx, cy, width, height, accentColor);
-    this.renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked);
+    this.renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked, gateOpenProgress);
     this.renderMusicalBells(ctx, cx, cy, width, height, accentColor);
     this.renderDecorations(ctx, width, height, accentColor);
   }
@@ -532,33 +536,47 @@ class Environment {
     ctx.restore();
   }
 
-  renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked = false) {
-    const gateOffsets = [-width * 0.28, width * 0.28];
-    const gateH = Math.min(height * 0.42, 240);
+  renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked = false, gateOpenProgress = 0) {
+    const gatePositions = [
+      { x: cx - width * 0.28, y: cy },
+      { x: cx + width * 0.28, y: cy },
+      { x: cx - width * 0.4, y: cy },
+      { x: cx + width * 0.4, y: cy },
+    ];
+    const gateH = Math.min(height * 0.38, 220);
+    const slideOffset = gateOpenProgress * 22;
 
     ctx.save();
-    for (const offsetX of gateOffsets) {
-      const gx = cx + offsetX;
-      const gy = cy;
+    for (const pos of gatePositions) {
+      const gx = pos.x;
+      const gy = pos.y;
 
       ctx.strokeStyle = gatesUnlocked ? "#f5c451" : accentColor;
-      ctx.lineWidth = gatesUnlocked ? 4 : 2.5;
-      ctx.globalAlpha = gatesUnlocked ? 0.9 : 0.55;
+      ctx.lineWidth = gatesUnlocked ? 3.5 : 2.5;
+      ctx.globalAlpha = gatesUnlocked ? 0.92 : 0.55;
 
-      // Left & right gate pillars
+      // Left & right gate pillars (slide apart when opening)
       ctx.beginPath();
-      ctx.moveTo(gx - 18, gy - gateH / 2);
-      ctx.lineTo(gx - 18, gy + gateH / 2);
-      ctx.moveTo(gx + 18, gy - gateH / 2);
-      ctx.lineTo(gx + 18, gy + gateH / 2);
+      ctx.moveTo(gx - 18 - slideOffset, gy - gateH / 2);
+      ctx.lineTo(gx - 18 - slideOffset, gy + gateH / 2);
+      ctx.moveTo(gx + 18 + slideOffset, gy - gateH / 2);
+      ctx.lineTo(gx + 18 + slideOffset, gy + gateH / 2);
       ctx.stroke();
+
+      // Gate status indicator above gate
+      ctx.fillStyle = gatesUnlocked ? "#7bff7b" : "#ff4ecd";
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(gx, gy - gateH / 2 - 12, 4.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Acoustic wave arcs inside gate
       for (let w = 0; w < 3; w++) {
-        const wavePhase = ((this.time * 1.6 + w * 0.33) % 1);
+        const wavePhase = (this.time * 1.6 + w * 0.33) % 1;
+        ctx.strokeStyle = gatesUnlocked ? "#f5c451" : accentColor;
         ctx.globalAlpha = (1 - wavePhase) * 0.45;
         ctx.beginPath();
-        ctx.ellipse(gx, gy, 14 * wavePhase + 4, (gateH * 0.35) * wavePhase + 10, 0, 0, Math.PI * 2);
+        ctx.ellipse(gx, gy, (14 + slideOffset) * wavePhase + 4, (gateH * 0.35) * wavePhase + 10, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
