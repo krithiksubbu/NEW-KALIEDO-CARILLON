@@ -17,11 +17,11 @@ const GameState = Object.freeze({
  * and visual accent color for the kaleidoscopic track.
  */
 const STAGES = [
-  { id: 1, name: "I. Dawn Chime", timeLimit: 45, targetScore: 500, accent: "#4deeea" },
-  { id: 2, name: "II. Prism Gate", timeLimit: 45, targetScore: 1200, accent: "#f5c451" },
-  { id: 3, name: "III. Resonance", timeLimit: 40, targetScore: 2000, accent: "#ff4ecd" },
-  { id: 4, name: "IV. Mirror Spire", timeLimit: 40, targetScore: 3000, accent: "#7bff7b" },
-  { id: 5, name: "V. Grand Carillon", timeLimit: 35, targetScore: 4500, accent: "#ffffff" },
+  { id: 1, name: "I. Dawn Chime", timeLimit: 45, targetChord: [0, 2, 4], accent: "#4deeea" },
+  { id: 2, name: "II. Prism Gate", timeLimit: 45, targetChord: [1, 3, 5], accent: "#f5c451" },
+  { id: 3, name: "III. Resonance", timeLimit: 40, targetChord: [0, 1, 3, 4], accent: "#ff4ecd" },
+  { id: 4, name: "IV. Mirror Spire", timeLimit: 40, targetChord: [0, 2, 3, 5], accent: "#7bff7b" },
+  { id: 5, name: "V. Grand Carillon", timeLimit: 35, targetChord: [0, 1, 2, 4, 5], accent: "#ffffff" },
 ];
 
 class KaliedoCarillonGame {
@@ -53,7 +53,14 @@ class KaliedoCarillonGame {
     this.lastTimestamp = 0;
     this.rafId = null;
     this.environment = new Environment();
-    this.playerController = new PlayerController(this.canvas, () => this.state === GameState.PLAYING);
+    this.audio = new CarillonAudio();
+    this.playerController = new PlayerController(
+      this.canvas,
+      () => this.state === GameState.PLAYING,
+      (shardIdx) => this.onShardStrike(shardIdx)
+    );
+    this.gatesUnlocked = false;
+    this.stageClearDelay = 0;
 
     // Viewport dimensions (CSS pixels)
     this.width = 0;
@@ -147,7 +154,21 @@ class KaliedoCarillonGame {
     this.currentStageIndex = index;
     const stage = STAGES[index];
     this.stageTimeRemaining = stage.timeLimit;
+    this.gatesUnlocked = false;
+    this.stageClearDelay = 0;
+    this.playerController.setTargetChord(stage.targetChord);
     this.updateHUD();
+  }
+
+  onShardStrike(shardIdx) {
+    this.audio.playBellNote(shardIdx);
+    const stage = STAGES[this.currentStageIndex];
+    if (!this.gatesUnlocked && this.playerController.isChordMatched(stage.targetChord)) {
+      this.gatesUnlocked = true;
+      this.stageClearDelay = 1.4;
+      this.score += 250 + Math.floor(this.stageTimeRemaining * 10);
+      this.audio.playChordUnlock();
+    }
   }
 
   advanceStage() {
@@ -188,7 +209,16 @@ class KaliedoCarillonGame {
     }
 
     this.totalElapsedTime += dt;
-    this.stageTimeRemaining -= dt;
+
+    if (this.gatesUnlocked) {
+      this.stageClearDelay -= dt;
+      if (this.stageClearDelay <= 0) {
+        this.advanceStage();
+        return;
+      }
+    } else {
+      this.stageTimeRemaining -= dt;
+    }
 
     const gainedScore = this.playerController.update(dt, this.width, this.height);
     if (gainedScore > 0) {
@@ -228,12 +258,38 @@ class KaliedoCarillonGame {
 
     // Kaleidoscopic carillon environment
     const stage = STAGES[this.currentStageIndex];
-    this.environment.render(ctx, this.width, this.height, stage.accent);
+    this.environment.render(ctx, this.width, this.height, stage.accent, this.gatesUnlocked);
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
       this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
+      if (this.currentStageIndex === 0) {
+        this.renderLevel1Tutorial(ctx, stage);
+      }
     }
+  }
+
+  renderLevel1Tutorial(ctx, stage) {
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 19, 36, 0.78)";
+    ctx.strokeStyle = stage.accent;
+    ctx.lineWidth = 1;
+    const boxW = Math.min(460, this.width - 40);
+    const bx = (this.width - boxW) / 2;
+    const by = 82;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, 44, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f4f6fb";
+    ctx.font = "500 13px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    const msg = this.gatesUnlocked
+      ? "Harmonic Chord Matched! Acoustic Gates Unlocked!"
+      : "TUTORIAL: Strike the 3 glowing target shards (Click or Space) to unlock the gates.";
+    ctx.fillText(msg, this.width / 2, by + 27);
+    ctx.restore();
   }
 
   renderStageBanner(ctx, stage) {
@@ -273,7 +329,7 @@ class Environment {
     }
   }
 
-  render(ctx, width, height, accentColor) {
+  render(ctx, width, height, accentColor, gatesUnlocked = false) {
     const cx = width / 2;
     const cy = height / 2;
 
@@ -281,7 +337,7 @@ class Environment {
     this.renderLightShafts(ctx, cx, cy, width, height, accentColor);
     this.renderRoseWindow(ctx, cx, cy, Math.min(width, height) * 0.32, accentColor);
     this.renderCrystalBeam(ctx, cx, cy, width, height, accentColor);
-    this.renderAcousticGates(ctx, cx, cy, width, height, accentColor);
+    this.renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked);
     this.renderMusicalBells(ctx, cx, cy, width, height, accentColor);
     this.renderDecorations(ctx, width, height, accentColor);
   }
@@ -413,7 +469,7 @@ class Environment {
     ctx.restore();
   }
 
-  renderAcousticGates(ctx, cx, cy, width, height, accentColor) {
+  renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked = false) {
     const gateOffsets = [-width * 0.28, width * 0.28];
     const gateH = Math.min(height * 0.42, 240);
 
@@ -422,9 +478,9 @@ class Environment {
       const gx = cx + offsetX;
       const gy = cy;
 
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 2.5;
-      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = gatesUnlocked ? "#f5c451" : accentColor;
+      ctx.lineWidth = gatesUnlocked ? 4 : 2.5;
+      ctx.globalAlpha = gatesUnlocked ? 0.9 : 0.55;
 
       // Left & right gate pillars
       ctx.beginPath();
@@ -519,16 +575,29 @@ window.addEventListener("DOMContentLoaded", () => {
  * highlighting and smooth pulse/ripple animations.
  */
 class PlayerController {
-  constructor(canvas, isPlayingFn) {
+  constructor(canvas, isPlayingFn, onStrikeFn) {
     this.canvas = canvas;
     this.isPlaying = isPlayingFn;
+    this.onStrike = onStrikeFn;
     this.shards = [];
     this.selectedIndex = 0;
     this.hoveredIndex = -1;
     this.ripples = [];
     this.pendingScore = 0;
+    this.targetChord = [];
 
     this.bindEvents();
+  }
+
+  setTargetChord(chord) {
+    this.targetChord = chord || [];
+    for (const s of this.shards) {
+      s.activated = false;
+    }
+  }
+
+  isChordMatched(targetChord) {
+    return targetChord.every((idx) => this.shards[idx] && this.shards[idx].activated);
   }
 
   resetShards(width, height) {
@@ -541,6 +610,7 @@ class PlayerController {
       displayAngle: ((i * 45) * Math.PI) / 180,
       scale: 1,
       pulse: 0,
+      activated: false,
       x: 0,
       y: 0,
       radius: 26,
@@ -630,6 +700,7 @@ class PlayerController {
   interactShard(index) {
     const shard = this.shards[index];
     if (!shard) return;
+    shard.activated = !shard.activated;
     shard.pulse = 1.4;
     this.ripples.push({
       x: shard.x,
@@ -638,6 +709,9 @@ class PlayerController {
       progress: 0,
     });
     this.pendingScore += 25;
+    if (this.onStrike) {
+      this.onStrike(index);
+    }
   }
 
   update(dt, width, height) {
@@ -684,11 +758,23 @@ class PlayerController {
       ctx.save();
       ctx.translate(s.x, s.y);
 
-      // Highlight ring for selected or hovered shard
-      if (isSelected || isHovered) {
-        ctx.strokeStyle = isSelected ? "#ffffff" : accentColor;
-        ctx.globalAlpha = isSelected ? 0.9 : 0.55;
-        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      // Highlight ring for selected, hovered, or target chord shard
+      const isTarget = this.targetChord.includes(i);
+      if (isTarget && !s.activated) {
+        ctx.strokeStyle = "#f5c451";
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius + 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (isSelected || isHovered || s.activated) {
+        ctx.strokeStyle = s.activated ? "#f5c451" : isSelected ? "#ffffff" : accentColor;
+        ctx.globalAlpha = s.activated ? 0.95 : isSelected ? 0.9 : 0.55;
+        ctx.lineWidth = isSelected || s.activated ? 2.5 : 1.5;
         ctx.beginPath();
         ctx.arc(0, 0, s.radius + 8 + s.pulse * 4, 0, Math.PI * 2);
         ctx.stroke();
@@ -714,6 +800,58 @@ class PlayerController {
       ctx.stroke();
 
       ctx.restore();
+    });
+  }
+}
+
+/**
+ * Phase 4: Carillon Audio Synthesizer (Web Audio API)
+ * Generates bell chimes for each shard and harmonic chord unlock fanfare.
+ */
+class CarillonAudio {
+  constructor() {
+    this.ctx = null;
+    // C major pentatonic + octave frequencies (Hz)
+    this.notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  }
+
+  playBellNote(index) {
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const freq = this.notes[index % this.notes.length];
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.95);
+  }
+
+  playChordUnlock() {
+    [0, 2, 4, 5].forEach((n, i) => {
+      setTimeout(() => this.playBellNote(n), i * 80);
     });
   }
 }
