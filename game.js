@@ -67,17 +67,6 @@ class KaliedoCarillonGame {
     this.chordStep = 0;
     this.leftTargetDone = false;
     this.rightTargetDone = false;
-    this.axisAngle = index >= 3 ? 0.32 : 0;
-    this.checkAxisAlignment();
-    this.axisAngle = 0;
-    this.axesAligned = true;
-    this.timingPhase = 0;
-    this.tiltingBeam = new TiltingBeamSystem();
-    this.chordStep = 0;
-    this.leftTargetDone = false;
-    this.rightTargetDone = false;
-    this.axisAngle = index >= 3 ? 0.32 : 0;
-    this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
@@ -208,17 +197,6 @@ class KaliedoCarillonGame {
     this.chordStep = 0;
     this.leftTargetDone = false;
     this.rightTargetDone = false;
-    this.axisAngle = index >= 3 ? 0.32 : 0;
-    this.checkAxisAlignment();
-    this.axisAngle = 0;
-    this.axesAligned = true;
-    this.timingPhase = 0;
-    this.tiltingBeam = new TiltingBeamSystem();
-    this.chordStep = 0;
-    this.leftTargetDone = false;
-    this.rightTargetDone = false;
-    this.axisAngle = index >= 3 ? 0.32 : 0;
-    this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
     this.timingPhase = 0;
@@ -301,14 +279,8 @@ class KaliedoCarillonGame {
       } else {
         this.audio.playDissonance();
         this.chordStep = 0;
-    this.leftTargetDone = false;
-    this.rightTargetDone = false;
-    this.axisAngle = index >= 3 ? 0.32 : 0;
-    this.checkAxisAlignment();
-    this.axisAngle = 0;
-    this.axesAligned = true;
-    this.timingPhase = 0;
-    this.tiltingBeam = new TiltingBeamSystem();
+        this.leftTargetDone = false;
+        this.rightTargetDone = false;
         this.playerController.setTargetChord(stage.targetChord);
         this.score = Math.max(0, this.score - 20);
         this.feedbackMessage = "SEQUENCE BROKEN! Strike in Order";
@@ -1240,16 +1212,20 @@ class CarillonAudio {
   }
 
   startAmbientMusic() {
-    this.ensureContext();
-    if (!this.ctx || this.ambientOsc) return;
-    this.ambientOsc = this.ctx.createOscillator();
-    this.ambientGain = this.ctx.createGain();
-    this.ambientOsc.type = "sine";
-    this.ambientOsc.frequency.setValueAtTime(130.81, this.ctx.currentTime); // C3 drone
-    this.ambientGain.gain.setValueAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime);
-    this.ambientOsc.connect(this.ambientGain);
-    this.ambientGain.connect(this.ctx.destination);
-    this.ambientOsc.start();
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.ambientOsc) return;
+      this.ambientOsc = this.ctx.createOscillator();
+      this.ambientGain = this.ctx.createGain();
+      this.ambientOsc.type = "sine";
+      this.ambientOsc.frequency.setValueAtTime(130.81, this.ctx.currentTime); // C3 drone
+      this.ambientGain.gain.setValueAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime);
+      this.ambientOsc.connect(this.ambientGain);
+      this.ambientGain.connect(this.ctx.destination);
+      this.ambientOsc.start();
+    } catch (_) {
+      // Ignore audio autoplay/context restrictions
+    }
   }
 
   ensureContext() {
@@ -1266,25 +1242,27 @@ class CarillonAudio {
 
   playBellNote(index) {
     if (this.muted) return;
-    this.ensureContext();
-    if (!this.ctx) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
 
-    const now = this.ctx.currentTime;
-    const freq = this.notes[index % this.notes.length];
+      const now = this.ctx.currentTime;
+      const freq = this.notes[index % this.notes.length];
 
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, now);
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
 
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.95);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.95);
+    } catch (_) {}
   }
 
   playChordUnlock() {
@@ -1295,22 +1273,24 @@ class CarillonAudio {
 
   playDissonance() {
     if (this.muted) return;
-    this.ensureContext();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    [155.56, 164.81].forEach((freq) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.38);
-    });
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [155.56, 164.81].forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      });
+    } catch (_) {}
   }
 }
 
