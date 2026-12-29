@@ -67,11 +67,13 @@ class KaliedoCarillonGame {
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
+    this.timingPhase = 0;
     this.chordStep = 0;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
+    this.timingPhase = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -180,11 +182,13 @@ class KaliedoCarillonGame {
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
+    this.timingPhase = 0;
     this.chordStep = 0;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
+    this.timingPhase = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -207,6 +211,18 @@ class KaliedoCarillonGame {
     }
   }
 
+  evaluateTiming() {
+    // Oscillates -1..1 via sin; center sweet spot is near 0
+    const cursor = Math.sin(this.timingPhase * Math.PI * 2);
+    if (Math.abs(cursor) <= 0.25) {
+      return { label: "ACCURATE! +50", bonus: 50, color: "#7bff7b" };
+    }
+    if (cursor < -0.25) {
+      return { label: "EARLY +10", bonus: 10, color: "#f5c451" };
+    }
+    return { label: "LATE +10", bonus: 10, color: "#4deeea" };
+  }
+
   onShardStrike(shardIdx) {
     const stage = STAGES[this.currentStageIndex];
     const shard = this.playerController.shards[shardIdx];
@@ -216,6 +232,11 @@ class KaliedoCarillonGame {
       const expectedIdx = stage.targetChord[this.chordStep];
       if (shardIdx === expectedIdx) {
         this.audio.playBellNote(shardIdx);
+        const timing = this.evaluateTiming();
+        this.score += timing.bonus;
+        this.feedbackMessage = timing.label;
+        this.feedbackColor = timing.color;
+        this.feedbackTimer = 0.9;
         this.chordStep++;
         if (this.chordStep >= stage.targetChord.length && !this.gatesUnlocked) {
           this.gatesUnlocked = true;
@@ -233,6 +254,7 @@ class KaliedoCarillonGame {
     this.checkAxisAlignment();
     this.axisAngle = 0;
     this.axesAligned = true;
+    this.timingPhase = 0;
         this.playerController.setTargetChord(stage.targetChord);
         this.score = Math.max(0, this.score - 20);
         this.feedbackMessage = "SEQUENCE BROKEN! Strike in Order";
@@ -254,6 +276,11 @@ class KaliedoCarillonGame {
     }
 
     this.audio.playBellNote(shardIdx);
+    const timing = this.evaluateTiming();
+    this.score += timing.bonus;
+    this.feedbackMessage = timing.label;
+    this.feedbackColor = timing.color;
+    this.feedbackTimer = 0.9;
     if (!this.gatesUnlocked && this.playerController.isChordMatched(stage.targetChord)) {
       this.gatesUnlocked = true;
       this.stageClearDelay = 1.4;
@@ -303,6 +330,7 @@ class KaliedoCarillonGame {
     }
 
     this.totalElapsedTime += dt;
+    this.timingPhase = (this.timingPhase + dt * 0.75) % 1;
     if (this.feedbackTimer > 0) {
       this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
     }
@@ -372,6 +400,7 @@ class KaliedoCarillonGame {
       this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
       this.renderChordProgress(ctx, stage);
+      this.renderTimingMeter(ctx, stage.accent);
       if (this.currentStageIndex === 0) {
         this.renderLevel1Tutorial(ctx, stage);
       }
@@ -401,6 +430,33 @@ class KaliedoCarillonGame {
       ctx.arc(x, y, isCurrent ? 7 : 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  renderTimingMeter(ctx, accentColor) {
+    const barW = 200;
+    const barH = 8;
+    const x = this.width / 2 - barW / 2;
+    const y = this.height - 112;
+    const cursor = Math.sin(this.timingPhase * Math.PI * 2); // -1..1
+    const cursorX = this.width / 2 + cursor * (barW / 2 - 6);
+
+    ctx.save();
+    // Track background
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, 4);
+    ctx.fill();
+
+    // Sweet spot center zone
+    ctx.fillStyle = "rgba(123, 255, 123, 0.45)";
+    ctx.fillRect(this.width / 2 - barW * 0.125, y, barW * 0.25, barH);
+
+    // Moving timing cursor
+    ctx.fillStyle = Math.abs(cursor) <= 0.25 ? "#7bff7b" : accentColor;
+    ctx.beginPath();
+    ctx.arc(cursorX, y + barH / 2, 6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
