@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0551 : KALIEDO CARILLON</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Overlay (visible during PLAYING / PAUSED) -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-item">
+        <span class="hud-label">STAGE</span>
+        <span id="hud-stage" class="hud-value">1 / 5</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">0000</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">TIME</span>
+        <span id="hud-timer" class="hud-value">00:00.0</span>
+      </div>
+      <button id="pause-btn" class="hud-btn" title="Pause (Esc / P)">II</button>
+    </div>
+
+    <!-- Title / Start Screen -->
+    <div id="screen-start" class="overlay-screen">
+      <div class="panel">
+        <div class="game-code">G0551</div>
+        <h1 class="game-title">KALIEDO CARILLON</h1>
+        <p class="game-subtitle">2D Puzzle Racing &bull; Five Harmonic Stages</p>
+        <div class="stage-preview">
+          <span class="pip active">I</span>
+          <span class="pip">II</span>
+          <span class="pip">III</span>
+          <span class="pip">IV</span>
+          <span class="pip">V</span>
+        </div>
+        <button id="start-btn" class="primary-btn">START RACE</button>
+        <p class="controls-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to Start &bull; <kbd>P</kbd> / <kbd>Esc</kbd> to Pause</p>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="screen-paused" class="overlay-screen hidden">
+      <div class="panel">
+        <h2 class="screen-heading">PAUSED</h2>
+        <p class="screen-sub">Stage <span id="pause-stage">1</span> of 5</p>
+        <div class="btn-group">
+          <button id="resume-btn" class="primary-btn">RESUME</button>
+          <button id="restart-pause-btn" class="secondary-btn">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win Screen -->
+    <div id="screen-win" class="overlay-screen hidden">
+      <div class="panel">
+        <div class="game-code">ALL 5 STAGES CLEARED</div>
+        <h2 class="screen-heading win-text">CARILLON COMPLETE</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">FINAL SCORE</span>
+            <span id="win-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TOTAL TIME</span>
+            <span id="win-time" class="stat-value">00:00.0</span>
+          </div>
+        </div>
+        <button id="play-again-win-btn" class="primary-btn">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="panel">
+        <div class="game-code">TIME EXPIRED</div>
+        <h2 class="screen-heading gameover-text">GAME OVER</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">STAGE REACHED</span>
+            <span id="gameover-stage" class="stat-value">1 / 5</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">FINAL SCORE</span>
+            <span id="gameover-score" class="stat-value">0</span>
+          </div>
+        </div>
+        <button id="retry-btn" class="primary-btn">RETRY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
