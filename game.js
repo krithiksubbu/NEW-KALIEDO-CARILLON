@@ -639,9 +639,12 @@ class Environment {
     const cx = width / 2;
     const cy = height / 2;
 
+    const roseRadius = stageIndex === 4 ? Math.min(width, height) * 0.42 : Math.min(width, height) * 0.32;
+    const rosePetals = stageIndex === 4 ? 16 : 12;
+
     this.renderStarredGlassBackdrop(ctx, width, height, cx, cy, accentColor);
     this.renderLightShafts(ctx, cx, cy, width, height, accentColor);
-    this.renderRoseWindow(ctx, cx, cy, Math.min(width, height) * 0.32, accentColor);
+    this.renderRoseWindow(ctx, cx, cy, roseRadius, accentColor, rosePetals);
     this.renderCrystalBeam(ctx, cx, cy, width, height, accentColor, stageIndex);
     this.renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked, gateOpenProgress);
     this.renderMusicalBells(ctx, cx, cy, width, height, accentColor);
@@ -698,8 +701,7 @@ class Environment {
     ctx.restore();
   }
 
-  renderRoseWindow(ctx, cx, cy, radius, accentColor) {
-    const petals = 12;
+  renderRoseWindow(ctx, cx, cy, radius, accentColor, petals = 12) {
     const jewelColors = ["#4deeea", "#ff4ecd", "#f5c451", "#7b61ff"];
 
     ctx.save();
