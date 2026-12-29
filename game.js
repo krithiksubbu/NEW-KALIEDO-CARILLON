@@ -292,7 +292,15 @@ class KaliedoCarillonGame {
     this.audio.playBellNote(shardIdx);
     const timing = this.evaluateTiming();
     this.score += timing.bonus;
-    this.feedbackMessage = timing.label;
+    if (this.currentStageIndex >= 1) {
+      if (timing.bonus >= 50) {
+        this.tiltingBeam.angularVel *= 0.35;
+        this.tiltingBeam.angle *= 0.65;
+      } else {
+        this.tiltingBeam.applyTorque(shardIdx % 2 === 0 ? -0.35 : 0.35);
+      }
+    }
+    this.feedbackMessage = timing.bonus >= 50 ? "ACCURATE! +50 (Beam Stabilized)" : timing.label;
     this.feedbackColor = timing.color;
     this.feedbackTimer = 0.9;
     if (!this.gatesUnlocked && this.playerController.isChordMatched(stage.targetChord)) {
