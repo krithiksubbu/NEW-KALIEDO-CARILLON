@@ -164,6 +164,8 @@ class KaliedoCarillonGame {
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
+    const shardCount = index === 0 ? 6 : 8;
+    this.playerController.resetShards(this.width, this.height, shardCount);
     this.playerController.setTargetChord(stage.targetChord);
     this.updateHUD();
   }
@@ -287,7 +289,15 @@ class KaliedoCarillonGame {
 
     // Kaleidoscopic carillon environment
     const stage = STAGES[this.currentStageIndex];
-    this.environment.render(ctx, this.width, this.height, stage.accent, this.gatesUnlocked, this.gateOpenProgress);
+    this.environment.render(
+      ctx,
+      this.width,
+      this.height,
+      stage.accent,
+      this.gatesUnlocked,
+      this.gateOpenProgress,
+      this.currentStageIndex
+    );
 
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
       this.renderSymmetryAxes(ctx, stage.accent);
@@ -396,14 +406,14 @@ class Environment {
     }
   }
 
-  render(ctx, width, height, accentColor, gatesUnlocked = false, gateOpenProgress = 0) {
+  render(ctx, width, height, accentColor, gatesUnlocked = false, gateOpenProgress = 0, stageIndex = 0) {
     const cx = width / 2;
     const cy = height / 2;
 
     this.renderStarredGlassBackdrop(ctx, width, height, cx, cy, accentColor);
     this.renderLightShafts(ctx, cx, cy, width, height, accentColor);
     this.renderRoseWindow(ctx, cx, cy, Math.min(width, height) * 0.32, accentColor);
-    this.renderCrystalBeam(ctx, cx, cy, width, height, accentColor);
+    this.renderCrystalBeam(ctx, cx, cy, width, height, accentColor, stageIndex);
     this.renderAcousticGates(ctx, cx, cy, width, height, accentColor, gatesUnlocked, gateOpenProgress);
     this.renderMusicalBells(ctx, cx, cy, width, height, accentColor);
     this.renderDecorations(ctx, width, height, accentColor);
@@ -515,7 +525,7 @@ class Environment {
     ctx.restore();
   }
 
-  renderCrystalBeam(ctx, cx, cy, width, height, accentColor) {
+  renderCrystalBeam(ctx, cx, cy, width, height, accentColor, stageIndex = 0) {
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 3.2);
     const beamWidth = 4 + pulse * 4;
 
@@ -533,6 +543,39 @@ class Environment {
     ctx.globalAlpha = 0.55;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(cx - beamWidth / 2, 0, beamWidth, height);
+
+    // Level 2+: Tilting harmonic beam & crystal payload
+    if (stageIndex >= 1) {
+      const tilt = Math.sin(this.time * 1.1) * 0.16;
+      const beamLen = Math.min(width * 0.44, 340);
+      const payloadOffset = Math.sin(this.time * 1.7) * (beamLen * 0.36);
+
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+
+      ctx.strokeStyle = accentColor;
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-beamLen / 2, 0);
+      ctx.lineTo(beamLen / 2, 0);
+      ctx.stroke();
+
+      // Crystal payload riding the tilting beam
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(payloadOffset, -14);
+      ctx.lineTo(payloadOffset + 10, 0);
+      ctx.lineTo(payloadOffset, 14);
+      ctx.lineTo(payloadOffset - 10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -681,8 +724,7 @@ class PlayerController {
     return targetChord.every((idx) => this.shards[idx] && this.shards[idx].activated);
   }
 
-  resetShards(width, height) {
-    const count = 6;
+  resetShards(width, height, count = 6) {
     const jewelColors = ["#4deeea", "#f5c451", "#ff4ecd", "#7bff7b", "#7b61ff", "#ff8c42"];
     this.shards = Array.from({ length: count }, (_, i) => ({
       id: i,
@@ -819,6 +861,22 @@ class PlayerController {
   }
 
   render(ctx, accentColor) {
+    // Shard network connections between activated shards
+    const activeShards = this.shards.filter((s) => s.activated);
+    if (activeShards.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "#f5c451";
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      activeShards.forEach((s, idx) => {
+        if (idx === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Interaction ripples
     for (const r of this.ripples) {
       ctx.save();
