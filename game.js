@@ -34,6 +34,8 @@ class KaliedoCarillonGame {
     this.hudStage = document.getElementById("hud-stage");
     this.hudScore = document.getElementById("hud-score");
     this.hudTimer = document.getElementById("hud-timer");
+    this.muteBtn = document.getElementById("mute-btn");
+    this.selectedStartStage = 0;
 
     this.screens = {
       [GameState.START]: document.getElementById("screen-start"),
@@ -113,12 +115,23 @@ class KaliedoCarillonGame {
   }
 
   bindControls() {
-    document.getElementById("start-btn").addEventListener("click", () => this.startNewGame());
+    document.getElementById("start-btn").addEventListener("click", () => this.startNewGame(this.selectedStartStage));
     document.getElementById("pause-btn").addEventListener("click", () => this.togglePause());
+    document.getElementById("mute-btn").addEventListener("click", () => this.toggleMute());
     document.getElementById("resume-btn").addEventListener("click", () => this.setState(GameState.PLAYING));
-    document.getElementById("restart-pause-btn").addEventListener("click", () => this.startNewGame());
-    document.getElementById("play-again-win-btn").addEventListener("click", () => this.startNewGame());
-    document.getElementById("retry-btn").addEventListener("click", () => this.startNewGame());
+    document.getElementById("restart-pause-btn").addEventListener("click", () => this.startNewGame(this.selectedStartStage));
+    document.getElementById("play-again-win-btn").addEventListener("click", () => this.startNewGame(0));
+    document.getElementById("retry-btn").addEventListener("click", () => this.startNewGame(this.currentStageIndex));
+    document.getElementById("menu-win-btn").addEventListener("click", () => this.setState(GameState.START));
+    document.getElementById("menu-gameover-btn").addEventListener("click", () => this.setState(GameState.START));
+
+    document.querySelectorAll(".stage-preview .pip").forEach((pip) => {
+      pip.addEventListener("click", () => {
+        this.selectedStartStage = Number(pip.dataset.stage) || 0;
+        document.querySelectorAll(".stage-preview .pip").forEach((p) => p.classList.remove("active"));
+        pip.classList.add("active");
+      });
+    });
 
     window.addEventListener("keydown", (e) => {
       if (this.state === GameState.START && (e.code === "Space" || e.code === "Enter")) {
@@ -135,6 +148,8 @@ class KaliedoCarillonGame {
         this.checkAxisAlignment();
       } else if (this.state === GameState.PLAYING && (e.code === "KeyJ" || e.code === "KeyL")) {
         this.tiltingBeam.applyTorque(e.code === "KeyL" ? 1 : -1);
+      } else if (e.code === "KeyM") {
+        this.toggleMute();
       }
     });
   }
@@ -169,12 +184,17 @@ class KaliedoCarillonGame {
     this.updateHUD();
   }
 
-  startNewGame() {
-    this.currentStageIndex = 0;
+  toggleMute() {
+    const muted = this.audio.toggleMute();
+    this.muteBtn.textContent = muted ? "🔇" : "🔊";
+  }
+
+  startNewGame(startStage = 0) {
+    this.currentStageIndex = startStage;
     this.score = 0;
     this.totalElapsedTime = 0;
-    this.loadStage(0);
-    this.playerController.resetShards(this.width, this.height);
+    this.loadStage(startStage);
+    this.audio.startAmbientMusic();
     this.setState(GameState.PLAYING);
   }
 
@@ -1204,8 +1224,32 @@ class PlayerController {
 class CarillonAudio {
   constructor() {
     this.ctx = null;
+    this.muted = false;
+    this.ambientOsc = null;
+    this.ambientGain = null;
     // C major pentatonic + octave frequencies (Hz)
     this.notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.ambientGain && this.ctx) {
+      this.ambientGain.gain.setTargetAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime, 0.05);
+    }
+    return this.muted;
+  }
+
+  startAmbientMusic() {
+    this.ensureContext();
+    if (!this.ctx || this.ambientOsc) return;
+    this.ambientOsc = this.ctx.createOscillator();
+    this.ambientGain = this.ctx.createGain();
+    this.ambientOsc.type = "sine";
+    this.ambientOsc.frequency.setValueAtTime(130.81, this.ctx.currentTime); // C3 drone
+    this.ambientGain.gain.setValueAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime);
+    this.ambientOsc.connect(this.ambientGain);
+    this.ambientGain.connect(this.ctx.destination);
+    this.ambientOsc.start();
   }
 
   ensureContext() {
@@ -1221,6 +1265,7 @@ class CarillonAudio {
   }
 
   playBellNote(index) {
+    if (this.muted) return;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -1249,6 +1294,7 @@ class CarillonAudio {
   }
 
   playDissonance() {
+    if (this.muted) return;
     this.ensureContext();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;

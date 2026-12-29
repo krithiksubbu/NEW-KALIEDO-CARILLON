@@ -24,6 +24,7 @@
         <span class="hud-label">TIME</span>
         <span id="hud-timer" class="hud-value">00:00.0</span>
       </div>
+      <button id="mute-btn" class="hud-btn" title="Mute / Unmute (M)">🔊</button>
       <button id="pause-btn" class="hud-btn" title="Pause (Esc / P)">II</button>
     </div>
 
@@ -34,11 +35,11 @@
         <h1 class="game-title">KALIEDO CARILLON</h1>
         <p class="game-subtitle">2D Puzzle Racing &bull; Five Harmonic Stages</p>
         <div class="stage-preview">
-          <span class="pip active">I</span>
-          <span class="pip">II</span>
-          <span class="pip">III</span>
-          <span class="pip">IV</span>
-          <span class="pip">V</span>
+          <button class="pip active" data-stage="0" title="Stage 1: Dawn Chime">I</button>
+          <button class="pip" data-stage="1" title="Stage 2: Prism Gate">II</button>
+          <button class="pip" data-stage="2" title="Stage 3: Resonance">III</button>
+          <button class="pip" data-stage="3" title="Stage 4: Mirror Spire">IV</button>
+          <button class="pip" data-stage="4" title="Stage 5: Grand Carillon">V</button>
         </div>
         <button id="start-btn" class="primary-btn">START RACE</button>
         <p class="controls-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to Start &bull; <kbd>P</kbd> / <kbd>Esc</kbd> to Pause</p>
@@ -72,7 +73,10 @@
             <span id="win-time" class="stat-value">00:00.0</span>
           </div>
         </div>
-        <button id="play-again-win-btn" class="primary-btn">PLAY AGAIN</button>
+        <div class="btn-group">
+          <button id="play-again-win-btn" class="primary-btn">PLAY AGAIN</button>
+          <button id="menu-win-btn" class="secondary-btn">MAIN MENU</button>
+        </div>
       </div>
     </div>
 
@@ -91,7 +95,10 @@
             <span id="gameover-score" class="stat-value">0</span>
           </div>
         </div>
-        <button id="retry-btn" class="primary-btn">RETRY</button>
+        <div class="btn-group">
+          <button id="retry-btn" class="primary-btn">RETRY</button>
+          <button id="menu-gameover-btn" class="secondary-btn">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>
