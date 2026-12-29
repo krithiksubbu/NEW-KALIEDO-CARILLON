@@ -61,6 +61,9 @@ class KaliedoCarillonGame {
     );
     this.gatesUnlocked = false;
     this.stageClearDelay = 0;
+    this.feedbackMessage = "";
+    this.feedbackColor = "#4deeea";
+    this.feedbackTimer = 0;
 
     // Viewport dimensions (CSS pixels)
     this.width = 0;
@@ -156,17 +159,36 @@ class KaliedoCarillonGame {
     this.stageTimeRemaining = stage.timeLimit;
     this.gatesUnlocked = false;
     this.stageClearDelay = 0;
+    this.feedbackMessage = "";
+    this.feedbackColor = "#4deeea";
+    this.feedbackTimer = 0;
     this.playerController.setTargetChord(stage.targetChord);
     this.updateHUD();
   }
 
   onShardStrike(shardIdx) {
-    this.audio.playBellNote(shardIdx);
     const stage = STAGES[this.currentStageIndex];
+    const shard = this.playerController.shards[shardIdx];
+    const isTarget = stage.targetChord.includes(shardIdx);
+
+    if (shard && shard.activated && !isTarget) {
+      // Incorrect harmonic node struck
+      this.audio.playDissonance();
+      this.score = Math.max(0, this.score - 15);
+      this.feedbackMessage = "DISSONANCE! Wrong Harmonic Node";
+      this.feedbackColor = "#ff4ecd";
+      this.feedbackTimer = 1.1;
+      return;
+    }
+
+    this.audio.playBellNote(shardIdx);
     if (!this.gatesUnlocked && this.playerController.isChordMatched(stage.targetChord)) {
       this.gatesUnlocked = true;
       this.stageClearDelay = 1.4;
       this.score += 250 + Math.floor(this.stageTimeRemaining * 10);
+      this.feedbackMessage = "HARMONIC CHORD MATCHED!";
+      this.feedbackColor = "#7bff7b";
+      this.feedbackTimer = 1.4;
       this.audio.playChordUnlock();
     }
   }
@@ -209,6 +231,9 @@ class KaliedoCarillonGame {
     }
 
     this.totalElapsedTime += dt;
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+    }
 
     if (this.gatesUnlocked) {
       this.stageClearDelay -= dt;
@@ -267,7 +292,20 @@ class KaliedoCarillonGame {
       if (this.currentStageIndex === 0) {
         this.renderLevel1Tutorial(ctx, stage);
       }
+      if (this.feedbackTimer > 0) {
+        this.renderFeedbackToast(ctx);
+      }
     }
+  }
+
+  renderFeedbackToast(ctx) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, this.feedbackTimer * 1.5);
+    ctx.fillStyle = this.feedbackColor;
+    ctx.font = "700 15px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(this.feedbackMessage, this.width / 2, this.height - 60);
+    ctx.restore();
   }
 
   renderSymmetryAxes(ctx, accentColor) {
@@ -900,6 +938,25 @@ class CarillonAudio {
   playChordUnlock() {
     [0, 2, 4, 5].forEach((n, i) => {
       setTimeout(() => this.playBellNote(n), i * 80);
+    });
+  }
+
+  playDissonance() {
+    this.ensureContext();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [155.56, 164.81].forEach((freq) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.38);
     });
   }
 }
