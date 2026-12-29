@@ -63,6 +63,8 @@ class KaliedoCarillonGame {
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.chordStep = 0;
+    this.leftTargetDone = false;
+    this.rightTargetDone = false;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
@@ -70,6 +72,8 @@ class KaliedoCarillonGame {
     this.timingPhase = 0;
     this.tiltingBeam = new TiltingBeamSystem();
     this.chordStep = 0;
+    this.leftTargetDone = false;
+    this.rightTargetDone = false;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
@@ -182,6 +186,8 @@ class KaliedoCarillonGame {
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
     this.chordStep = 0;
+    this.leftTargetDone = false;
+    this.rightTargetDone = false;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
@@ -189,6 +195,8 @@ class KaliedoCarillonGame {
     this.timingPhase = 0;
     this.tiltingBeam = new TiltingBeamSystem();
     this.chordStep = 0;
+    this.leftTargetDone = false;
+    this.rightTargetDone = false;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
@@ -245,7 +253,17 @@ class KaliedoCarillonGame {
         this.feedbackColor = timing.color;
         this.feedbackTimer = 0.9;
         this.chordStep++;
+        // Dual target lane tracking (left-side shards >= 4, right-side shards <= 3)
+        if (shardIdx >= 4) this.leftTargetDone = true;
+        else this.rightTargetDone = true;
+
         if (this.chordStep >= stage.targetChord.length && !this.gatesUnlocked) {
+          if (this.currentStageIndex >= 2 && (!this.leftTargetDone || !this.rightTargetDone)) {
+            this.feedbackMessage = "COMPLETE BOTH LEFT & RIGHT TARGETS!";
+            this.feedbackColor = "#f5c451";
+            this.feedbackTimer = 1.2;
+            return;
+          }
           if (this.currentStageIndex === 4 && !this.axesAligned) {
             this.feedbackMessage = "ALIGN SYMMETRY AXES (Z/X) TO UNLOCK!";
             this.feedbackColor = "#f5c451";
@@ -263,6 +281,8 @@ class KaliedoCarillonGame {
       } else {
         this.audio.playDissonance();
         this.chordStep = 0;
+    this.leftTargetDone = false;
+    this.rightTargetDone = false;
     this.axisAngle = index >= 3 ? 0.32 : 0;
     this.checkAxisAlignment();
     this.axisAngle = 0;
@@ -437,6 +457,9 @@ class KaliedoCarillonGame {
       this.renderStageBanner(ctx, stage);
       this.renderChordProgress(ctx, stage);
       this.renderTimingMeter(ctx, stage.accent);
+      if (this.currentStageIndex >= 2) {
+        this.renderDualTargetStatus(ctx);
+      }
       if (this.currentStageIndex === 0) {
         this.renderLevel1Tutorial(ctx, stage);
       }
@@ -466,6 +489,17 @@ class KaliedoCarillonGame {
       ctx.arc(x, y, isCurrent ? 7 : 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  renderDualTargetStatus(ctx) {
+    ctx.save();
+    ctx.font = "600 12px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = this.leftTargetDone ? "#7bff7b" : "#9aa4bf";
+    ctx.fillText(`LEFT LANE: ${this.leftTargetDone ? "READY" : "LOCKED"}`, this.width * 0.28, 100);
+    ctx.fillStyle = this.rightTargetDone ? "#7bff7b" : "#9aa4bf";
+    ctx.fillText(`RIGHT LANE: ${this.rightTargetDone ? "READY" : "LOCKED"}`, this.width * 0.72, 100);
     ctx.restore();
   }
 
