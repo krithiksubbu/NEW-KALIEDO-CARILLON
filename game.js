@@ -62,6 +62,8 @@ class KaliedoCarillonGame {
     this.gatesUnlocked = false;
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
+    this.chordStep = 0;
+    this.chordStep = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -161,6 +163,8 @@ class KaliedoCarillonGame {
     this.gatesUnlocked = false;
     this.gateOpenProgress = 0;
     this.stageClearDelay = 0;
+    this.chordStep = 0;
+    this.chordStep = 0;
     this.feedbackMessage = "";
     this.feedbackColor = "#4deeea";
     this.feedbackTimer = 0;
@@ -173,8 +177,35 @@ class KaliedoCarillonGame {
   onShardStrike(shardIdx) {
     const stage = STAGES[this.currentStageIndex];
     const shard = this.playerController.shards[shardIdx];
-    const isTarget = stage.targetChord.includes(shardIdx);
+    const isOrderedStage = this.currentStageIndex >= 2;
 
+    if (isOrderedStage) {
+      const expectedIdx = stage.targetChord[this.chordStep];
+      if (shardIdx === expectedIdx) {
+        this.audio.playBellNote(shardIdx);
+        this.chordStep++;
+        if (this.chordStep >= stage.targetChord.length && !this.gatesUnlocked) {
+          this.gatesUnlocked = true;
+          this.stageClearDelay = 1.4;
+          this.score += 350 + Math.floor(this.stageTimeRemaining * 12);
+          this.feedbackMessage = "ORDERED CHORD SEQUENCE COMPLETE!";
+          this.feedbackColor = "#7bff7b";
+          this.feedbackTimer = 1.4;
+          this.audio.playChordUnlock();
+        }
+      } else {
+        this.audio.playDissonance();
+        this.chordStep = 0;
+        this.playerController.setTargetChord(stage.targetChord);
+        this.score = Math.max(0, this.score - 20);
+        this.feedbackMessage = "SEQUENCE BROKEN! Strike in Order";
+        this.feedbackColor = "#ff4ecd";
+        this.feedbackTimer = 1.2;
+      }
+      return;
+    }
+
+    const isTarget = stage.targetChord.includes(shardIdx);
     if (shard && shard.activated && !isTarget) {
       // Incorrect harmonic node struck
       this.audio.playDissonance();
@@ -303,6 +334,7 @@ class KaliedoCarillonGame {
       this.renderSymmetryAxes(ctx, stage.accent);
       this.playerController.render(ctx, stage.accent);
       this.renderStageBanner(ctx, stage);
+      this.renderChordProgress(ctx, stage);
       if (this.currentStageIndex === 0) {
         this.renderLevel1Tutorial(ctx, stage);
       }
@@ -310,6 +342,29 @@ class KaliedoCarillonGame {
         this.renderFeedbackToast(ctx);
       }
     }
+  }
+
+  renderChordProgress(ctx, stage) {
+    const total = stage.targetChord.length;
+    const spacing = 26;
+    const startX = this.width / 2 - ((total - 1) * spacing) / 2;
+    const y = this.height - 86;
+
+    ctx.save();
+    for (let i = 0; i < total; i++) {
+      const x = startX + i * spacing;
+      const isDone =
+        this.currentStageIndex >= 2
+          ? i < this.chordStep
+          : Boolean(this.playerController.shards[stage.targetChord[i]]?.activated);
+      const isCurrent = this.currentStageIndex >= 2 && i === this.chordStep;
+
+      ctx.fillStyle = isDone ? "#f5c451" : isCurrent ? "#4deeea" : "rgba(255, 255, 255, 0.2)";
+      ctx.beginPath();
+      ctx.arc(x, y, isCurrent ? 7 : 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   renderFeedbackToast(ctx) {
