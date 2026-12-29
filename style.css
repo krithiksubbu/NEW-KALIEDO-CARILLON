@@ -123,7 +123,53 @@ body {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
 }
 
-.game-code {
+.panel-wide {
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.panel-wide .game-code,
+.panel-wide .screen-heading {
+  text-align: center;
+}
+
+.panel-wide .primary-btn {
+  display: block;
+  margin: 20px auto 0;
+}
+
+.guide-section {
+  margin-bottom: 16px;
+}
+
+.guide-section h3 {
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
+}
+
+.guide-section p,
+.guide-list li {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.guide-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.guide-list strong,
+.guide-section strong {
+  color: var(--text-main);
+}
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.28em;

@@ -105,6 +105,14 @@ class KaliedoCarillonGame {
 
   bindControls() {
     document.getElementById("start-btn").addEventListener("click", () => this.startNewGame(this.selectedStartStage));
+    document.getElementById("how-to-play-btn").addEventListener("click", () => {
+      document.getElementById("screen-start").classList.add("hidden");
+      document.getElementById("screen-howto").classList.remove("hidden");
+    });
+    document.getElementById("close-howto-btn").addEventListener("click", () => {
+      document.getElementById("screen-howto").classList.add("hidden");
+      document.getElementById("screen-start").classList.remove("hidden");
+    });
     document.getElementById("pause-btn").addEventListener("click", () => this.togglePause());
     document.getElementById("mute-btn").addEventListener("click", () => this.toggleMute());
     document.getElementById("resume-btn").addEventListener("click", () => this.setState(GameState.PLAYING));

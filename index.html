@@ -41,8 +41,50 @@
           <button class="pip" data-stage="3" title="Stage 4: Mirror Spire">IV</button>
           <button class="pip" data-stage="4" title="Stage 5: Grand Carillon">V</button>
         </div>
-        <button id="start-btn" class="primary-btn">START RACE</button>
+        <div class="btn-group">
+          <button id="start-btn" class="primary-btn">START RACE</button>
+          <button id="how-to-play-btn" class="secondary-btn">HOW TO PLAY</button>
+        </div>
         <p class="controls-hint">Press <kbd>Space</kbd> or <kbd>Enter</kbd> to Start &bull; <kbd>P</kbd> / <kbd>Esc</kbd> to Pause</p>
+      </div>
+    </div>
+
+    <!-- How to Play / Concept Screen -->
+    <div id="screen-howto" class="overlay-screen hidden">
+      <div class="panel panel-wide">
+        <div class="game-code">GUIDE</div>
+        <h2 class="screen-heading">HOW TO PLAY</h2>
+
+        <div class="guide-section">
+          <h3>Concept</h3>
+          <p>
+            <strong>G0551 : KALIEDO CARILLON</strong> is a 2D puzzle-racing carillon set inside a starred-glass
+            cathedral. Strike harmonic crystal shards in rhythm, align symmetry axes, and balance the fragile crystal
+            payload to unlock the acoustic gates across 5 stages before time runs out.
+          </p>
+        </div>
+
+        <div class="guide-section">
+          <h3>Controls</h3>
+          <ul class="guide-list">
+            <li><strong>Select Shard:</strong> Mouse hover/click or <kbd>A</kbd> / <kbd>D</kbd> (<kbd>&larr;</kbd> / <kbd>&rarr;</kbd>)</li>
+            <li><strong>Rotate Shard:</strong> Click selected shard or <kbd>Q</kbd> / <kbd>E</kbd> / <kbd>R</kbd></li>
+            <li><strong>Strike / Activate:</strong> Click or <kbd>Space</kbd> / <kbd>Enter</kbd></li>
+            <li><strong>Align Symmetry Axes (Stage 4–5):</strong> <kbd>Z</kbd> / <kbd>X</kbd></li>
+            <li><strong>Balance Tilting Beam (Stage 2–5):</strong> <kbd>J</kbd> / <kbd>L</kbd></li>
+            <li><strong>Pause / Mute:</strong> <kbd>P</kbd> or <kbd>Esc</kbd> to Pause &bull; <kbd>M</kbd> to Mute</li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h3>How It Works</h3>
+          <p>
+            Strike the dashed gold target shards (in exact sequence on Stage 3+) to unlock the acoustic gates. Hit
+            the green center of the timing meter for <strong>+50</strong> bonus points and beam stabilization.
+          </p>
+        </div>
+
+        <button id="close-howto-btn" class="primary-btn">BACK TO TITLE</button>
       </div>
     </div>
 
